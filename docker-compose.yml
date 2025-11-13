@@ -1,0 +1,216 @@
+version: '3.8'
+
+services:
+  
+  traefik:
+    image: traefik:v2.10
+    container_name: traefik
+    command:
+      - "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--log.level=INFO"
+      - "--accesslog=true"
+      - "--metrics.prometheus=true"
+    ports:
+      - "80:80"        
+      - "8080:8080"    
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - energy_network
+    restart: unless-stopped
+  
+  credentials-db:
+    image: mysql:8.0
+    container_name: credentials_db
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: credentials_db
+    ports:
+      - "3307:3306"
+    volumes:
+      - credentials_data:/var/lib/mysql
+    networks:
+      - energy_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+    restart: unless-stopped
+
+  user-db:
+    image: mysql:8.0
+    container_name: user_db
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: user_db
+    ports:
+      - "3308:3306"
+    volumes:
+      - user_data:/var/lib/mysql
+    networks:
+      - energy_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+    restart: unless-stopped
+
+  device-db:
+    image: mysql:8.0
+    container_name: device_db
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: device_db
+    ports:
+      - "3309:3306"
+    volumes:
+      - device_data:/var/lib/mysql
+    networks:
+      - energy_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+    restart: unless-stopped
+
+  api-gateway:
+    image: api_gateway_app:latest
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    environment:
+      AUTH_SERVICE_URL: http://auth-service:5001
+      USER_SERVICE_URL: http://user-service:5002
+      DEVICE_SERVICE_URL: http://device-service:5003
+      SECRET_KEY: your-super-secret-key-change-this-in-production
+    ports:
+      - "5000"  
+    networks:
+      - energy_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    labels:
+      - "traefik.enable=true"
+     
+      - "traefik.http.routers.api-gateway.rule=Host(`localhost`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.api-gateway.entrypoints=web"
+      - "traefik.http.routers.api-gateway.priority=10"
+
+      - "traefik.http.middlewares.api-strip-prefix.stripprefix.prefixes=/api"
+      - "traefik.http.routers.api-gateway.middlewares=api-strip-prefix"
+      - "traefik.http.services.api-gateway.loadbalancer.server.port=5000"
+
+      - "traefik.http.services.api-gateway.loadbalancer.sticky.cookie=true"
+      - "traefik.http.services.api-gateway.loadbalancer.sticky.cookie.name=api_sticky"
+      - "traefik.http.services.api-gateway.loadbalancer.healthcheck.path=/health"
+      - "traefik.http.services.api-gateway.loadbalancer.healthcheck.interval=10s"
+
+  
+  auth-service:
+    image: auth_service_app:latest
+    
+    build:
+      context: .
+      dockerfile: auth-service/Dockerfile
+    environment:
+      DATABASE_URI: mysql+pymysql://root:rootpassword@credentials-db:3306/credentials_db
+      SECRET_KEY: your-super-secret-key-change-this-in-production
+    ports:
+      - "5001"  
+    depends_on:
+      credentials-db:
+        condition: service_healthy
+    networks:
+      - energy_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+
+  user-service:
+    image: user_service_app:latest
+    
+    build:
+      context: .
+      dockerfile: user-service/Dockerfile
+    environment:
+      DATABASE_URI: mysql+pymysql://root:rootpassword@user-db:3306/user_db
+      DEVICE_SERVICE_URL: http://device-service:5003
+      AUTH_SERVICE_URL: http://auth-service:5001
+      SECRET_KEY: your-super-secret-key-change-this-in-production
+    ports:
+      - "5002" 
+    depends_on:
+      user-db:
+        condition: service_healthy
+    networks:
+      - energy_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5002/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  device-service:
+    image: device_service_app:latest
+  
+    build:
+      context: .
+      dockerfile: device-service/Dockerfile
+    environment:
+      DATABASE_URI: mysql+pymysql://root:rootpassword@device-db:3306/device_db
+      SECRET_KEY: your-super-secret-key-change-this-in-production
+    ports:
+      - "5003" 
+    depends_on:
+      device-db:
+        condition: service_healthy
+    networks:
+      - energy_network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5003/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    image: frontend_app:latest
+
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    depends_on:
+      - traefik
+      - api-gateway
+    networks:
+      - energy_network
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend.rule=Host(`localhost`)"
+      - "traefik.http.routers.frontend.entrypoints=web"
+      - "traefik.http.routers.frontend.priority=1"
+      - "traefik.http.services.frontend.loadbalancer.server.port=80"
+      - "traefik.http.services.frontend.loadbalancer.healthcheck.path=/"
+      - "traefik.http.services.frontend.loadbalancer.healthcheck.interval=10s"
+
+volumes:
+  credentials_data:
+  user_data:
+  device_data:
+
+networks:
+  energy_network:
+    driver: bridge

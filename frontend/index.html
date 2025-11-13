@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Energy Management System</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    
+    <div id="loginPage" class="page active">
+        <div class="container">
+            <div class="auth-box">
+                <h1>Energy Management System</h1>
+                <h2>Login</h2>
+                <form id="loginForm">
+                    <div class="form-group">
+                        <label for="loginUsername">Username</label>
+                        <input type="text" id="loginUsername" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="loginPassword">Password</label>
+                        <input type="password" id="loginPassword" required>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Login</button>
+                    <div id="loginError" class="error-message"></div>
+                </form>
+                <p class="info-text">Contact your administrator for account access.</p>
+            </div>
+        </div>
+    </div>
+
+   
+    <div id="adminPage" class="page">
+        <nav class="navbar">
+            <h1>Energy Management System - Admin</h1>
+            <div class="nav-info">
+                <span id="adminUsername"></span>
+                <button id="logoutBtn" class="btn btn-secondary">Logout</button>
+            </div>
+        </nav>
+        <div class="container">
+            <div class="tabs">
+                <button class="tab-btn active" data-tab="users">Users</button>
+                <button class="tab-btn" data-tab="devices">Devices</button>
+            </div>
+
+           
+            <div id="usersTab" class="tab-content active">
+                <div class="section-header">
+                    <h2>User Management</h2>
+                    <button id="addUserBtn" class="btn btn-primary">Add User</button>
+                </div>
+                <div class="table-container">
+                    <table id="usersTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Username</th>
+                                <th>Full Name</th>
+                                <th>Email</th>
+                                <th>Role</th>
+                                <th>Phone</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            
+            <div id="devicesTab" class="tab-content">
+                <div class="section-header">
+                    <h2>Device Management</h2>
+                    <button id="addDeviceBtn" class="btn btn-primary">Add Device</button>
+                </div>
+                <div class="table-container">
+                    <table id="devicesTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Description</th>
+                                <th>Max Consumption (kWh)</th>
+                                <th>Address</th>
+                                <th>Assigned To</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="devicesTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    <div id="clientPage" class="page">
+        <nav class="navbar">
+            <h1>Energy Management System - My Devices</h1>
+            <div class="nav-info">
+                <span id="clientUsername"></span>
+                <button id="clientLogoutBtn" class="btn btn-secondary">Logout</button>
+            </div>
+        </nav>
+        <div class="container">
+            <h2>My Assigned Devices</h2>
+            <div class="table-container">
+                <table id="clientDevicesTable">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Name</th>
+                            <th>Description</th>
+                            <th>Max Consumption (kWh)</th>
+                            <th>Address</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="clientDevicesTableBody"></tbody>
+                </table>
+            </div>
+            <div id="noDevicesMessage" class="no-data">No devices assigned to your account.</div>
+        </div>
+    </div>
+
+  
+    <div id="userModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2 id="userModalTitle">Add User</h2>
+            <form id="userForm">
+                <input type="hidden" id="userId">
+                <div class="form-group">
+                    <label for="userUsername">Username *</label>
+                    <input type="text" id="userUsername" required>
+                </div>
+                <div class="form-group" id="passwordField">
+                    <label for="userPassword">Password *</label>
+                    <input type="password" id="userPassword" placeholder="Enter password for new user">
+                </div>
+                <div class="form-group">
+                    <label for="userFullName">Full Name</label>
+                    <input type="text" id="userFullName">
+                </div>
+                <div class="form-group">
+                    <label for="userEmail">Email</label>
+                    <input type="email" id="userEmail">
+                </div>
+                <div class="form-group">
+                    <label for="userRole">Role *</label>
+                    <select id="userRole" required>
+                        <option value="client">Client</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="userPhone">Phone</label>
+                    <input type="tel" id="userPhone">
+                </div>
+                <div class="form-group">
+                    <label for="userAddress">Address</label>
+                    <input type="text" id="userAddress">
+                </div>
+                <div class="modal-actions">
+                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="button" class="btn btn-secondary" id="cancelUserBtn">Cancel</button>
+                </div>
+                <div id="userModalError" class="error-message"></div>
+            </form>
+        </div>
+    </div>
+
+   
+    <div id="deviceModal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2 id="deviceModalTitle">Add Device</h2>
+            <form id="deviceForm">
+                <input type="hidden" id="deviceId">
+                <div class="form-group">
+                    <label for="deviceName">Name *</label>
+                    <input type="text" id="deviceName" required>
+                </div>
+                <div class="form-group">
+                    <label for="deviceDescription">Description</label>
+                    <textarea id="deviceDescription" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="deviceMaxConsumption">Max Consumption (kWh) *</label>
+                    <input type="number" id="deviceMaxConsumption" step="0.01" min="0" required>
+                </div>
+                <div class="form-group">
+                    <label for="deviceAddress">Address</label>
+                    <input type="text" id="deviceAddress">
+                </div>
+                <div class="form-group">
+                    <label for="deviceUser">Assign to User</label>
+                    <select id="deviceUser">
+                        <option value="">-- Not Assigned --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="deviceActive" checked>
+                        Active
+                    </label>
+                </div>
+                <div class="modal-actions">
+                    <button type="submit" class="btn btn-primary">Save</button>
+                    <button type="button" class="btn btn-secondary" id="cancelDeviceBtn">Cancel</button>
+                </div>
+                <div id="deviceModalError" class="error-message"></div>
+            </form>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
